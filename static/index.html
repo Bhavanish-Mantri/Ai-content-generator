@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Content Generator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: #0a0a0f;
+    color: #e8e6f0;
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  .app { max-width: 860px; margin: 0 auto; }
+
+  .header {
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .header-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: #34d399;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .header h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -0.03em;
+  }
+  .header h1 span { color: #34d399; }
+  .header p { margin-top: 0.4rem; font-size: 0.9rem; color: #666; }
+
+  .card {
+    background: #13131a;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 16px;
+    padding: 1.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .card-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #555;
+    margin-bottom: 1.1rem;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1rem; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { font-size: 12px; font-weight: 500; color: #999; }
+
+  .field input, .field select {
+    background: #0d0d14;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    color: #e8e6f0;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus { border-color: #34d399; }
+  .field select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23666' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 2.5rem;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .api-note {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: #444;
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+  .api-note a { color: #34d399; text-decoration: none; }
+
+  .btn {
+    width: 100%;
+    background: #34d399;
+    border: none;
+    border-radius: 10px;
+    padding: 0.85rem;
+    color: #021a0e;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    margin-top: 0.75rem;
+    letter-spacing: 0.01em;
+  }
+  .btn:hover { background: #6ee7b7; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { background: #1e2e28; color: #3a5a4a; cursor: not-allowed; }
+
+  .status {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: rgba(52,211,153,0.07);
+    border: 1px solid rgba(52,211,153,0.18);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    color: #34d399;
+    font-family: 'DM Mono', monospace;
+  }
+  .status.on { display: flex; }
+
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(52,211,153,0.25);
+    border-top-color: #34d399;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error {
+    display: none;
+    margin-top: 0.85rem;
+    padding: 0.85rem 1rem;
+    background: rgba(239,68,68,0.07);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    color: #f87171;
+    font-family: 'DM Mono', monospace;
+    line-height: 1.6;
+  }
+  .error.on { display: block; }
+
+  /* Output */
+  .output { display: none; }
+  .output.on { display: block; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: #0d0d14;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 1rem;
+  }
+  .tab {
+    flex: 1;
+    background: none;
+    border: none;
+    border-radius: 7px;
+    padding: 0.5rem 0.5rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: #444;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .tab.on { background: #1a2e24; color: #34d399; border: 1px solid rgba(52,211,153,0.18); }
+  .tab.off { opacity: 0.3; cursor: not-allowed; }
+
+  .panel { display: none; }
+  .panel.on { display: block; }
+
+  .content-box {
+    background: #0d0d14;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 1.4rem 1.5rem 1.4rem 1.5rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.84rem;
+    line-height: 1.85;
+    color: #bbb;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 160px;
+    position: relative;
+  }
+
+  .copy {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #555;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .copy:hover { color: #aaa; background: rgba(255,255,255,0.08); }
+  .copy.ok { color: #34d399; border-color: rgba(52,211,153,0.3); }
+
+  .meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+  }
+  .pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .pill.yes { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.2); }
+  .pill.no  { background: rgba(255,255,255,0.03); color: #444; border: 1px solid rgba(255,255,255,0.07); }
+
+  .json-box {
+    background: #0d0d14;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 1.4rem 1.5rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.75;
+    color: #555;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .jk { color: #34d399; }
+  .jv { color: #86efac; }
+  .jn { color: #333; font-style: italic; }
+
+  @media (max-width: 600px) {
+    .two-col { grid-template-columns: 1fr; }
+    body { padding: 1rem; }
+    .header h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-label">FastAPI + Gemini 1.5 Flash · Local Server</div>
+    <h1>AI Content <span>Generator</span></h1>
+    <p>Running locally at localhost:8000 — no CORS, no restrictions</p>
+  </div>
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="card-title">Gemini API Key <span style="color:#34d399;font-size:10px;margin-left:6px;background:rgba(52,211,153,0.1);padding:2px 8px;border-radius:4px;border:1px solid rgba(52,211,153,0.2);">FREE</span></div>
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="apiKey" placeholder="AIza..." />
+      <div class="api-note">
+        Get a free key → <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a> · No credit card needed
+      </div>
+    </div>
+  </div>
+
+  <!-- Request -->
+  <div class="card">
+    <div class="card-title">Request · POST /generate</div>
+    <div class="two-col">
+      <div class="field">
+        <label>topic</label>
+        <input type="text" id="topic" placeholder="e.g. The future of AI agents" />
+      </div>
+      <div class="field">
+        <label>output_type</label>
+        <select id="outputType">
+          <option value="blog">blog</option>
+          <option value="blog,linkedin">blog, linkedin</option>
+          <option value="blog,summary">blog, summary</option>
+          <option value="blog,linkedin,summary">blog, linkedin, summary</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="genBtn" onclick="generate()">Generate ↗</button>
+    <div class="error" id="err"></div>
+    <div class="status" id="status"><div class="spinner"></div><span id="statusTxt">Calling /generate…</span></div>
+  </div>
+
+  <!-- Output -->
+  <div class="output" id="output">
+    <div class="card">
+      <div class="card-title">Response</div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on"  id="tBlog"     onclick="go('blog')">Blog</button>
+      <button class="tab off" id="tLinkedin" onclick="go('linkedin')">LinkedIn</button>
+      <button class="tab off" id="tSummary"  onclick="go('summary')">Summary</button>
+      <button class="tab on"  id="tJson"     onclick="go('json')">JSON</button>
+    </div>
+
+    <div class="panel on" id="pBlog">
+      <div class="content-box"><button class="copy" id="cpBlog" onclick="cp('blog')">Copy</button><span id="blogTxt"></span></div>
+    </div>
+    <div class="panel" id="pLinkedin">
+      <div class="content-box"><button class="copy" id="cpLinkedin" onclick="cp('linkedin')">Copy</button><span id="linkedinTxt"></span></div>
+    </div>
+    <div class="panel" id="pSummary">
+      <div class="content-box"><button class="copy" id="cpSummary" onclick="cp('summary')">Copy</button><span id="summaryTxt"></span></div>
+    </div>
+    <div class="panel" id="pJson">
+      <div class="json-box" id="jsonBox"></div>
+    </div>
+  </div>
+
+</div>
+<script>
+let last = null;
+let cur = 'blog';
+
+function go(tab) {
+  const btn = document.getElementById('t' + cap(tab));
+  if (btn.classList.contains('off')) return;
+  cur = tab;
+  ['blog','linkedin','summary','json'].forEach(t => {
+    document.getElementById('t' + cap(t)).classList.remove('on');
+    document.getElementById('p' + cap(t)).classList.remove('on');
+  });
+  btn.classList.add('on');
+  document.getElementById('p' + cap(tab)).classList.add('on');
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function err(msg) {
+  const el = document.getElementById('err');
+  el.innerHTML = msg;
+  el.classList.toggle('on', !!msg);
+}
+
+function status(msg, on) {
+  document.getElementById('statusTxt').textContent = msg;
+  document.getElementById('status').classList.toggle('on', on);
+}
+
+function jhtml(obj) {
+  let h = '{\n';
+  Object.keys(obj).forEach((k, i, a) => {
+    const v = obj[k];
+    const c = i < a.length - 1 ? ',' : '';
+    if (v === null) {
+      h += `  <span class="jk">"${k}"</span>: <span class="jn">null</span>${c}\n`;
+    } else {
+      const short = (v.length > 200 ? v.slice(0,200)+'…' : v).replace(/</g,'&lt;').replace(/\n/g,' ');
+      h += `  <span class="jk">"${k}"</span>: <span class="jv">"${short}"</span>${c}\n`;
+    }
+  });
+  return h + '}';
+}
+
+function meta(data) {
+  const row = document.getElementById('meta');
+  row.innerHTML = '';
+  ['blog','linkedin','summary'].forEach(t => {
+    const p = document.createElement('span');
+    p.className = 'pill ' + (data[t] ? 'yes' : 'no');
+    p.textContent = data[t] ? t + ' ✓' : t + ' · null';
+    row.appendChild(p);
+  });
+}
+
+async function generate() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const topic  = document.getElementById('topic').value.trim();
+  const type   = document.getElementById('outputType').value;
+  err('');
+  if (!apiKey) { err('Enter your Gemini API key above.'); return; }
+  if (!topic)  { err('Topic is required.'); return; }
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+  document.getElementById('output').classList.remove('on');
+  status('Calling /generate…', true);
+
+  try {
+    const res = await fetch('/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, output_type: type, api_key: apiKey })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Server error');
+
+    last = data;
+    document.getElementById('blogTxt').textContent     = data.blog || '';
+    document.getElementById('linkedinTxt').textContent = data.linkedin || '';
+    document.getElementById('summaryTxt').textContent  = data.summary || '';
+    document.getElementById('jsonBox').innerHTML = jhtml(data);
+
+    ['linkedin','summary'].forEach(t => {
+      document.getElementById('t' + cap(t)).classList.toggle('off', !data[t]);
+      document.getElementById('t' + cap(t)).classList.toggle('on', !!data[t]);
+    });
+
+    meta(data);
+    document.getElementById('output').classList.add('on');
+    go('blog');
+
+  } catch(e) {
+    err(e.message || 'Something went wrong.');
+  } finally {
+    btn.disabled = false;
+    status('', false);
+  }
+}
+
+async function cp(type) {
+  if (!last || !last[type]) return;
+  const btn = document.getElementById('cp' + cap(type));
+  await navigator.clipboard.writeText(last[type]);
+  btn.textContent = 'Copied!';
+  btn.classList.add('ok');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1800);
+}
+
+document.getElementById('topic').addEventListener('keydown', e => { if (e.key==='Enter') generate(); });
+</script>
+</body>
+</html>
